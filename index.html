@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NuxVerify — Payment · Gojo 3D</title>
+    <!-- qrcode generator library -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0a0c0f;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* video background (gojo 3d vibe) */
+        .video-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            object-fit: cover;
+            pointer-events: none;
+            filter: brightness(0.5) saturate(1.5) hue-rotate(10deg);
+        }
+
+        /* fallback jika video tidak load */
+        .video-fallback {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: radial-gradient(circle at 30% 40%, #1b1e3c, #0b0b1a);
+            z-index: -1;
+        }
+
+        /* overlay gelap agar teks terbaca */
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(6px);
+            z-index: 1;
+        }
+
+        /* kontainer utama */
+        .payment-card {
+            position: relative;
+            z-index: 2;
+            width: 90%;
+            max-width: 500px;
+            background: rgba(20, 25, 40, 0.7);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(110, 130, 255, 0.3);
+            border-radius: 42px;
+            padding: 2rem 1.8rem;
+            box-shadow: 0 30px 50px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(150, 180, 255, 0.2) inset;
+            color: white;
+            transition: transform 0.3s ease;
+        }
+
+        .payment-card:hover {
+            transform: scale(1.01);
+            border-color: #a57cff;
+        }
+
+        /* header */
+        .header h1 {
+            font-size: 2.2rem;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            background: linear-gradient(130deg, #fff, #c6d6ff, #a57cff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 15px #3a46e0;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: #b0c4ff;
+            font-size: 0.95rem;
+            border-left: 4px solid #7a5af5;
+            padding-left: 16px;
+            margin-bottom: 25px;
+            opacity: 0.9;
+        }
+
+        /* daftar e-wallet (hanya Dana) */
+        .wallet-list {
+            background: rgba(0, 0, 0, 0.35);
+            border-radius: 30px;
+            padding: 20px 18px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            margin-bottom: 28px;
+        }
+
+        .wallet-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 8px;
+            border-bottom: 1px dashed rgba(200, 200, 255, 0.15);
+            font-size: 1.1rem;
+        }
+
+        .wallet-item:last-child {
+            border-bottom: none;
+        }
+
+        .wallet-name {
+            font-weight: 600;
+            color: #d0daff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .wallet-name::before {
+            content: "⬡";
+            color: #9f7eff;
+            font-size: 1.3rem;
+        }
+
+        .wallet-number {
+            background: rgba(25, 30, 50, 0.7);
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-family: 'Courier New', monospace;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            border: 1px solid #3b4470;
+            color: #e5ecff;
+            font-size: 0.95rem;
+        }
+
+        /* bagian qris */
+        .qris-section {
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .qris-label {
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: #afbfff;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .qris-label span {
+            height: 1px;
+            width: 40px;
+            background: #5f6cb0;
+        }
+
+        .qris-thumb {
+            width: 160px;
+            height: 160px;
+            margin: 0 auto 18px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid rgba(170, 140, 255, 0.7);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            padding: 10px;
+        }
+
+        .qris-thumb:hover {
+            transform: scale(1.05);
+            border-color: #bb9bff;
+            box-shadow: 0 0 25px #5f4bbf;
+        }
+
+        .qris-thumb svg {
+            width: 80px;
+            height: 80px;
+            opacity: 0.9;
+        }
+
+        .qris-thumb svg path {
+            fill: #e0e4ff;
+        }
+
+        .dana-highlight {
+            margin-top: 5px;
+            font-size: 1.3rem;
+            font-weight: 600;
+            background: linear-gradient(145deg, #b5a6ff, #ffffff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            display: inline-block;
+            padding: 4px 18px;
+            border-radius: 60px;
+            border: 1px solid #544f9b;
+            backdrop-filter: blur(5px);
+        }
+
+        .dana-highlight small {
+            font-size: 0.75rem;
+            color: #b9adff;
+            letter-spacing: 1px;
+        }
+
+        /* modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #11162b;
+            border-radius: 48px;
+            padding: 2.2rem 2.2rem 2.5rem;
+            max-width: 420px;
+            width: 90%;
+            border: 1px solid #6a4eff;
+            box-shadow: 0 30px 50px #03010e, 0 0 30px #3c2ca0;
+            text-align: center;
+        }
+
+        .modal-content h3 {
+            color: #ccd6ff;
+            font-weight: 400;
+            letter-spacing: 1.5px;
+            margin-bottom: 20px;
+        }
+
+        #qrcode-canvas {
+            margin: 0 auto 20px;
+            border-radius: 28px;
+            background: white;
+            padding: 12px;
+            width: 220px;
+            height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #qrcode-canvas canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 18px;
+        }
+
+        .modal-dana-number {
+            font-size: 1.5rem;
+            background: #1a1f3a;
+            padding: 10px 20px;
+            border-radius: 60px;
+            border: 1px solid #6560b9;
+            color: #f0e9ff;
+            font-family: monospace;
+            margin: 15px 0 10px;
+            letter-spacing: 1px;
+        }
+
+        .close-modal {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #6055b0;
+            color: #cfc3ff;
+            padding: 12px 32px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 15px;
+            width: 100%;
+        }
+
+        .close-modal:hover {
+            background: #38328a;
+            color: white;
+            border-color: #b39dff;
+        }
+
+        /* animasi */
+        @keyframes gentle-pulse {
+            0% { box-shadow: 0 0 5px #5750b0; }
+            50% { box-shadow: 0 0 25px #9f8cff; }
+            100% { box-shadow: 0 0 5px #5750b0; }
+        }
+
+        .qris-thumb {
+            animation: gentle-pulse 3s infinite;
+        }
+
+        /* responsive */
+        @media (max-width: 500px) {
+            .payment-card {
+                padding: 1.5rem 1.2rem;
+            }
+            .wallet-item {
+                font-size: 0.95rem;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .wallet-number {
+                font-size: 0.8rem;
+                padding: 4px 8px;
+            }
+            .dana-highlight {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- video latar "Gojo 3D" -->
+    <video class="video-background" autoplay loop muted playsinline>
+        <source src="https://videos.pexels.com/video-files/3622622/3622622-uhd_3840_2160_25fps.mp4" type="video/mp4">
+        <!-- fallback -->
+    </video>
+    <div class="video-fallback"></div>
+    <div class="overlay"></div>
+
+    <!-- Kartu pembayaran utama -->
+    <div class="payment-card">
+        <div class="header">
+            <h1>NuxVerify — Payment</h1>
+            <p>𓋴  lahat qris  𓋴  Dana only</p>
+        </div>
+
+        <!-- Daftar e-wallet: hanya Dana (sesuai permintaan) -->
+        <div class="wallet-list">
+            <div class="wallet-item">
+                <span class="wallet-name">Dana</span>
+                <span class="wallet-number">0831 5276 5943</span>
+            </div>
+        </div>
+
+        <!-- area qris dengan thumbnail clickable -->
+        <div class="qris-section">
+            <div class="qris-label">
+                <span></span>  SCAN QRIS  <span></span>
+            </div>
+
+            <!-- thumbnail qris -->
+            <div class="qris-thumb" id="showQrModal">
+                <svg viewBox="0 0 24 24" width="80" height="80" fill="none" stroke="currentColor" stroke-width="1.2">
+                    <rect x="3" y="3" width="7" height="7" stroke="white" />
+                    <rect x="14" y="3" width="7" height="7" stroke="white" />
+                    <rect x="3" y="14" width="7" height="7" stroke="white" />
+                    <rect x="14" y="14" width="7" height="7" stroke="white" />
+                    <line x1="10" y1="7" x2="14" y2="7" stroke="white"/>
+                    <line x1="7" y1="10" x2="7" y2="14" stroke="white"/>
+                    <line x1="17" y1="10" x2="17" y2="14" stroke="white"/>
+                    <line x1="10" y1="17" x2="14" y2="17" stroke="white"/>
+                </svg>
+            </div>
+
+            <!-- nomor dana ditekankan -->
+            <div class="dana-highlight">
+                <small>nomor dana</small> ‧ 0831 5276 5943
+            </div>
+            <p style="color: #a0a9d0; font-size: 0.8rem; margin-top: 12px;">✨ klik qris untuk lihat QR code ✨</p>
+        </div>
+    </div>
+
+    <!-- MODAL: QRIS -->
+    <div class="modal" id="qrModal">
+        <div class="modal-content">
+            <h3>⭓  QRIS DANA  ⭓</h3>
+            <div id="qrcode-canvas"></div>
+            <div class="modal-dana-number">0831 5276 5943</div>
+            <p style="color:#abb4e0; margin-bottom: 10px;">scan atau salin nomor</p>
+            <button class="close-modal" id="closeModalBtn">Tutup</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const danaNumber = "083152765943";
+            const modal = document.getElementById('qrModal');
+            const showBtn = document.getElementById('showQrModal');
+            const closeBtn = document.getElementById('closeModalBtn');
+            const canvasContainer = document.getElementById('qrcode-canvas');
+
+            function generateQRCode(text) {
+                canvasContainer.innerHTML = '';
+                const qr = qrcode(0, 'M');
+                qr.addData(text);
+                qr.make();
+                const canvas = document.createElement('canvas');
+                const size = 220;
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                const cellSize = size / qr.getModuleCount();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, size, size);
+                ctx.fillStyle = '#0f0f1f';
+                for (let row = 0; row < qr.getModuleCount(); row++) {
+                    for (let col = 0; col < qr.getModuleCount(); col++) {
+                        if (qr.isDark(row, col)) {
+                            ctx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+                        }
+                    }
+                }
+                canvasContainer.appendChild(canvas);
+            }
+
+            showBtn.addEventListener('click', function() {
+                generateQRCode(`DANA:${danaNumber}`);
+                modal.classList.add('active');
+            });
+
+            closeBtn.addEventListener('click', function() {
+                modal.classList.remove('active');
+            });
+
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    modal.classList.remove('active');
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
